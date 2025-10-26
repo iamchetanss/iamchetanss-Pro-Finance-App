@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pro Finance Tracker</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;600;800&display=swap" rel="stylesheet">
+<style>
+:root { font-family: 'Inter', sans-serif; font-size: 20px; } /* Base font size set to 20px */
+.card { box-shadow: 0 1px 4px rgba(0,0,0,0.1); border-radius: 8px; transition: all 0.2s; }
+.card:hover { transform: translateY(-1px); box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+.scrollable-area { max-height: 350px; overflow-y: auto; } /* Slightly increased height */
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 10px 15px; text-align: left; font-size: 0.85rem; border-bottom: 1px solid #e5e7eb; } /* Smaller table padding */
+th { background-color: #f7f7f7; font-weight: 600; text-transform: uppercase; font-size: 0.8rem; color: #4b5563; }
+tr:last-child td { border-bottom: none; }
+.table-container { overflow-x: auto; }
+#toast-container { position: fixed; top: 10px; right: 10px; z-index: 1000; } /* Smaller toast positioning */
+.toast { background-color: #16a34a; color: white; padding: 10px 15px; border-radius: 6px; box-shadow: 0 2px 4px rgba(0,0,0,0.15); opacity: 0; transition: opacity 0.5s, transform 0.5s; transform: translateY(-10px); margin-bottom: 6px; font-size: 0.8rem; font-weight: 600; } /* Smaller toast size */
+.toast.show { opacity: 1; transform: translateY(0); }
+/* Custom input/select sizes for 20px base font */
+input, select { padding: 6px 8px !important; font-size: 0.85rem !important; }
+</style>
+</head>
+<body class="bg-gray-50 min-h-screen text-gray-800">
+
+<div id="app" class="max-w-6xl mx-auto px-4 py-5"> <header class="flex justify-between items-center mb-6 py-1"> <h1 class="text-3xl font-extrabold text-blue-600 tracking-tight">💵 Pro Finance Tracker</h1> <button onclick="clearAll()" class="text-sm font-medium text-red-500 hover:text-red-700 transition">Clear All Data</button>
+    </header>
+
+    <div id="debt-manager" class="card bg-white p-4 mb-4" style="display:none;"> <h2 class="text-lg font-bold mb-3 text-gray-800 flex justify-between items-center">Record New Debt
+            <button onclick="toggleManager('debt')" class="text-xs text-gray-500 hover:text-gray-700">Close</button>
+        </h2>
+        <form id="debt-form" class="grid md:grid-cols-5 gap-3">
+            <div class="md:col-span-2">
+                <label class="block text-xs font-medium text-gray-500 mb-0.5">Debt Name</label>
+                <input type="text" id="debt-name" placeholder="e.g., Credit Card, Loan" required class="w-full p-2 border border-gray-300 rounded-md focus:border-red-500 focus:ring-red-500">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-gray-500 mb-0.5">Amount (₹)</label>
+                <input type="number" id="debt-amount" required class="w-full p-2 border border-gray-300 rounded-md focus:border-red-500 focus:ring-red-500">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-gray-500 mb-0.5">Date</label>
+                <input type="date" id="debt-date" required class="w-full p-2 border border-gray-300 rounded-md focus:border-red-500 focus:ring-red-500">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-gray-500 mb-0.5">Mode</label>
+                <select id="debt-mode" class="w-full p-2 border border-gray-300 rounded-md focus:border-red-500 focus:ring-red-500">
+                    <option value="Online">Online</option>
+                    <option value="Cash">Cash</option>
+                    <option value="Other">Other</option>
+                </select>
+            </div>
+            <div class="md:col-span-5 flex justify-end mt-1"> <button type="submit" class="bg-red-600 text-white px-4 py-1.5 rounded-md font-semibold hover:bg-red-700 transition text-sm">Save Debt</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="card bg-white p-5 border-t-2 border-gray-700 mb-4"> <h2 class="text-xl font-bold mb-3 text-gray-800 flex justify-between items-center"> New Transaction
+            <button onclick="toggleManager('debt')" class="bg-red-500 text-white px-3 py-1.5 rounded-md hover:bg-red-600 font-semibold transition text-sm"> ➕ Add Debt
+            </button>
+        </h2>
+        <form id="form" class="grid md:grid-cols-5 gap-3"> <div>
+                <label class="block text-xs font-medium text-gray-500 mb-0.5">Date</label>
+                <input type="date" id="date" required class="w-full p-2 border border-gray-300 rounded-md focus:border-blue-500 focus:ring-blue-500">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-gray-500 mb-0.5">Amount (₹)</label>
+                <input type="number" id="amount" required class="w-full p-2 border border-gray-300 rounded-md focus:border-blue-500 focus:ring-blue-500">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-gray-500 mb-0.5">Type</label>
+                <select id="type" onchange="updateCategoryOptions()" class="w-full p-2 border border-gray-300 rounded-md focus:border-blue-500 focus:ring-blue-500">
+                    <option value="Expense">Expense</option>
+                    <option value="Income">Income</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-gray-500 mb-0.5">Category</label>
+                <select id="category" class="w-full p-2 border border-gray-300 rounded-md focus:border-blue-500 focus:ring-blue-500">
+                    </select>
+            </div>
+            <div class="md:col-span-1">
+                <label class="block text-xs font-medium text-gray-500 mb-0.5">Description</label>
+                <input type="text" id="description" placeholder="e.g., Dinner" class="w-full p-2 border border-gray-300 rounded-md focus:border-blue-500 focus:ring-blue-500">
+            </div>
+            <div class="md:col-span-5 flex justify-end mt-1"> <button type="submit" class="bg-blue-600 text-white px-4 py-1.5 rounded-md font-semibold hover:bg-blue-700 transition text-sm">Save Transaction</button>
+            </div>
+        </form>
+    </div>
+    
+    <div class="card bg-white p-4 mb-4 flex flex-wrap gap-3 items-center border-l-2 border-gray-400"> <h3 class="font-bold text-gray-700 text-lg mr-2">🗓️ View Controls:</h3> <div class="flex items-center gap-1">
+            <label class="text-sm text-gray-600">Start</label>
+            <input type="date" id="start-date" class="p-1 border rounded-md text-xs"> </div>
+        <div class="flex items-center gap-1">
+            <label class="text-sm text-gray-600">End</label>
+            <input type="date" id="end-date" class="p-1 border rounded-md text-xs"> </div>
+        <button onclick="filterTransactions()" class="bg-blue-50 text-blue-700 px-3 py-1.5 rounded-md hover:bg-blue-100 text-sm font-medium transition">Apply Filter</button>
+        <button onclick="resetFilters()" class="bg-gray-100 text-gray-700 px-3 py-1.5 rounded-md hover:bg-gray-200 text-sm font-medium transition">Reset</button>
+
+        <span class="font-bold text-gray-700 ml-auto mr-1 text-sm">Export:</span>
+        <button onclick="downloadCSV()" class="bg-green-500 text-white px-3 py-1.5 rounded-md hover:bg-green-600 text-sm font-medium transition">Download CSV</button>
+        <button onclick="downloadPDF()" class="bg-red-500 text-white px-3 py-1.5 rounded-md hover:bg-red-600 text-sm font-medium transition">Download PDF</button>
+    </div>
+
+    <div class="grid md:grid-cols-3 gap-4 mb-4"> <div class="card bg-white p-4 border-l-2 border-green-600"> <p class="text-xs text-gray-500 font-medium">Total Income (Filtered)</p>
+            <p id="total-income" class="text-2xl font-bold text-green-600 mt-1">₹0.00</p>
+        </div>
+        <div class="card bg-white p-4 border-l-2 border-red-600"> <p class="text-xs text-gray-500 font-medium">Total Expense (Filtered)</p>
+            <p id="total-expense" class="text-2xl font-bold text-red-600 mt-1">₹0.00</p>
+        </div>
+        <div class="card bg-white p-4 border-l-2 border-gray-600"> <p class="text-xs text-gray-500 font-medium">Net Balance (Total)</p>
+            <p id="net-balance" class="text-2xl font-bold text-gray-900 mt-1">₹0.00</p>
+        </div>
+    </div>
+
+    <div class="card bg-white overflow-hidden border-t-2 border-gray-200">
+        <h2 class="text-lg font-bold p-3 border-b text-gray-800">Transaction History (Filtered)</h2> <div class="table-container scrollable-area">
+            <table id="transaction-table">
+                <thead>
+                    <tr>
+                        <th onclick="sortTable(0)">Date</th>
+                        <th onclick="sortTable(1)">Type</th>
+                        <th onclick="sortTable(2)">Category</th>
+                        <th onclick="sortTable(3)">Description</th>
+                        <th onclick="sortTable(4)" class="text-right">Amount (₹)</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="list">
+                    <tr><td colspan="6" class="text-center text-gray-400 py-6">No transactions found for this period.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div id="toast-container"></div>
+
+<script>
+const form = document.getElementById('form');
+const debtForm = document.getElementById('debt-form');
+const tableBody = document.getElementById('list');
+// Ensure formatter uses the correct currency
+const formatter = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
+const toastContainer = document.getElementById('toast-container');
+
+// --- Global Data Storage (Local Storage Keys) ---
+const STORAGE_TX = 'transactions';
+
+// --- Default Data ---
+const EXPENSE_CATEGORIES = ['Food', 'Grocery', 'Entertainment', 'Rent/Mortgage', 'Utilities', 'Other'];
+const INCOME_CATEGORIES = ['Salary', 'Other Income'];
+
+// --- Global State ---
+let transactions = JSON.parse(localStorage.getItem(STORAGE_TX) || '[]');
+
+
+document.getElementById('date').valueAsDate = new Date(); 
+
+// --- Utility Functions ---
+
+function showToast(message, type = 'success') {
+    const toast = document.createElement('div');
+    toast.className = 'toast show';
+    toast.textContent = message;
+    
+    if (type === 'error') toast.style.backgroundColor = '#dc2626'; 
+    if (type === 'info') toast.style.backgroundColor = '#3b82f6'; 
+    if (type === 'success') toast.style.backgroundColor = '#16a34a'; 
+
+    toastContainer.appendChild(toast);
+    setTimeout(() => {
+        toast.classList.remove('show');
+        toast.style.transform = 'translateY(-10px)';
+        setTimeout(() => toast.remove(), 500); 
+    }, 3000);
+}
+
+function toggleManager(managerType) {
+    const managerEl = document.getElementById(managerType + '-manager');
+    const isVisible = managerEl.style.display === 'block';
+
+    // Hide all managers
+    document.getElementById('debt-manager').style.display = 'none';
+
+    // Toggle the requested manager
+    managerEl.style.display = isVisible ? 'none' : 'block';
+}
+
+// --- Dynamic Category Handling ---
+function updateCategoryOptions() {
+    const type = document.getElementById('type').value;
+    const select = document.getElementById('category');
+    select.innerHTML = ''; // Clear existing options
+
+    const categories = type === 'Income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+    select.innerHTML = categories.map(cat => `<option value="${cat}">${cat}</option>`).join('');
+}
+
+// --- Debt Management ---
+debtForm.addEventListener('submit', e => {
+    e.preventDefault();
+    const name = document.getElementById('debt-name').value;
+    const amount = parseFloat(document.getElementById('debt-amount').value);
+    const date = document.getElementById('debt-date').value;
+    const mode = document.getElementById('debt-mode').value;
+
+    if (!name || !amount || !date) {
+        showToast('Please fill all required debt fields.', 'error');
+        return;
+    }
+
+    const tx = { 
+        id: Date.now(), 
+        date, 
+        amount, 
+        category: 'Debt', 
+        type: 'Expense', 
+        description: `DEBT: ${name} (Mode: ${mode})`,
+        isDebt: true
+    };
+    transactions.unshift(tx);
+    saveData();
+    debtForm.reset();
+    toggleManager('debt');
+    showToast(`Debt of ${formatter.format(amount)} recorded successfully!`);
+});
+
+// --- Initialization ---
+function setInitialDates() {
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('start-date').value = today;
+    document.getElementById('end-date').value = today;
+}
+
+// Run initial setup
+updateCategoryOptions();
+setInitialDates();
+filterTransactions(); 
+
+// --- Core Functions ---
+
+form.addEventListener('submit', e => {
+    e.preventDefault();
+    const date = document.getElementById('date').value;
+    const amount = parseFloat(document.getElementById('amount').value);
+    const category = document.getElementById('category').value;
+    const type = document.getElementById('type').value;
+    const description = document.getElementById('description').value;
+
+    if (!date || !amount) {
+        showToast('Please fill all required fields.', 'error');
+        return;
+    }
+
+    // Removed recurrence property
+    const tx = { id: Date.now(), date, amount, category, type, description };
+    transactions.unshift(tx);
+    saveData();
+    showToast('Transaction saved successfully!');
+});
+
+function saveData() {
+    localStorage.setItem(STORAGE_TX, JSON.stringify(transactions));
+    filterTransactions(); 
+    updateNetBalance(); 
+    form.reset();
+    document.getElementById('date').valueAsDate = new Date();
+    updateCategoryOptions();
+}
+
+function updateNetBalance() {
+    let income = 0, expense = 0;
+    transactions.forEach(t => {
+        if (t.type === 'Income') income += t.amount; else expense += t.amount;
+    });
+    
+    const net = income - expense;
+    const netEl = document.getElementById('net-balance');
+    netEl.textContent = formatter.format(net);
+    netEl.className = `text-2xl font-bold mt-1 ${net >= 0 ? 'text-green-600' : 'text-red-600'}`;
+}
+
+function updateUI(filtered) {
+    tableBody.innerHTML = '';
+    
+    if (filtered.length === 0) {
+        tableBody.innerHTML = '<tr><td colspan="6" class="text-center text-gray-400 py-6">No transactions found for this period.</td></tr>';
+    }
+
+    let income = 0, expense = 0;
+
+    filtered.forEach(t => {
+        if (t.type === 'Income') {
+            income += t.amount;
+        } else {
+            expense += t.amount;
+        }
+
+        const typeColor = t.type === 'Income' ? 'text-green-600' : 'text-red-600';
+        const isDebt = t.isDebt ? '🚨' : '';
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td>${t.date}</td>
+            <td class="${typeColor} font-medium">${t.type} ${isDebt}</td>
+            <td>${t.category}</td>
+            <td>${t.description || '-'}</td>
+            <td class="text-right ${typeColor} font-semibold">${formatter.format(t.amount)}</td>
+            <td>
+                <button onclick="editTransaction(${t.id})" class="text-blue-600 hover:text-blue-800 text-sm mr-2">Edit</button>
+                <button onclick="deleteTransaction(${t.id})" class="text-red-600 hover:text-red-800 text-sm">Delete</button>
+            </td>`;
+        tableBody.appendChild(row);
+    });
+
+    document.getElementById('total-income').textContent = formatter.format(income);
+    document.getElementById('total-expense').textContent = formatter.format(expense);
+}
+
+
+// --- CRUD, Filter, Sort, Export functions (Kept identical for functionality) ---
+
+function deleteTransaction(id) {
+    if (confirm('Are you sure you want to delete this transaction?')) {
+        transactions = transactions.filter(t => t.id !== id);
+        saveData();
+        showToast('Transaction deleted successfully!');
+    }
+}
+
+function editTransaction(id) {
+    const tx = transactions.find(t => t.id === id);
+    if (!tx) return;
+    transactions = transactions.filter(t => t.id !== id);
+    document.getElementById('date').value = tx.date;
+    document.getElementById('amount').value = tx.amount;
+    document.getElementById('type').value = tx.type;
+    updateCategoryOptions();
+    document.getElementById('category').value = tx.category;
+    document.getElementById('description').value = tx.description;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    showToast('Transaction loaded for editing. Click "Save Transaction" to update.', 'info');
+}
+
+function filterTransactions() {
+    const start = document.getElementById('start-date').value;
+    const end = document.getElementById('end-date').value;
+    
+    if (!start && !end) {
+        updateUI(transactions);
+        updateNetBalance();
+        return;
+    }
+    
+    const s = start ? new Date(start) : new Date('2000-01-01');
+    const e = end ? new Date(end) : new Date();
+    e.setHours(23, 59, 59, 999);
+
+    const filtered = transactions.filter(t => {
+        const d = new Date(t.date);
+        return d >= s && d <= e;
+    }).sort((a, b) => new Date(b.date) - new Date(a.date));
+
+    updateUI(filtered);
+    updateNetBalance();
+}
+
+function resetFilters() {
+    document.getElementById('start-date').value = '';
+    document.getElementById('end-date').value = '';
+    filterTransactions();
+    showToast('Filters reset. Showing all transactions.');
+}
+
+let sortDir = 1;
+
+function sortTable(n) {
+    const table = document.getElementById("transaction-table");
+    let switching = true;
+    
+    if (n !== sortTable.columnIndex) {
+        sortDir = 1; 
+    } else {
+        sortDir *= -1; 
+    }
+    sortTable.columnIndex = n;
+
+    while (switching) {
+        switching = false;
+        const rows = table.rows;
+        for (let i = 1; i < (rows.length - 1); i++) {
+            let shouldSwitch = false;
+            const x = rows[i].getElementsByTagName("TD")[n];
+            const y = rows[i + 1].getElementsByTagName("TD")[n];
+            
+            let xContent = x.innerHTML.toLowerCase().replace(/[^a-zA-Z0-9.\-]/g, '');
+            let yContent = y.innerHTML.toLowerCase().replace(/[^a-zA-Z0-9.\-]/g, '');
+
+            if (n === 0) { // Date column
+                xContent = new Date(xContent);
+                yContent = new Date(yContent);
+            } else if (n === 4) { // Amount column
+                xContent = parseFloat(xContent.replace(/[^0-9.\-]/g, ''));
+                yContent = parseFloat(yContent.replace(/[^0-9.\-]/g, ''));
+            }
+
+            if (sortDir === 1) {
+                if (xContent > yContent) {
+                    shouldSwitch = true;
+                    break;
+                }
+            } else if (sortDir === -1) {
+                if (xContent < yContent) {
+                    shouldSwitch = true;
+                    break;
+                }
+            }
+        }
+        if (shouldSwitch) {
+            rows[i].parentNode.insertBefore(rows[i + 1], rows[i]);
+            switching = true;
+        }
+    }
+}
+
+function clearAll() {
+    if (confirm('WARNING: Delete all data? This cannot be undone.')) {
+        transactions = [];
+        localStorage.clear();
+        
+        setInitialDates();
+        updateCategoryOptions();
+        filterTransactions();
+        showToast('All data cleared successfully!', 'error');
+    }
+}
+
+function downloadCSV() {
+    if (transactions.length === 0) {
+        showToast('No data to export.', 'error');
+        return;
+    }
+    const rows = [["Date","Type","Category","Description","Amount (INR)"]];
+    const sortedTx = [...transactions].sort((a,b) => new Date(a.date) - new Date(b.date));
+    sortedTx.forEach(t => rows.push([t.date, t.type, t.category, t.description.replace(/,/g, ''), t.amount]));
+    let csv = rows.map(r=>r.map(v => `"${v}"`).join(",")).join("\n");
+    const blob = new Blob([csv], {type:"text/csv;charset=utf-8"});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = "finance_report.csv";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    showToast('CSV file downloaded successfully!');
+}
+
+function downloadPDF() {
+    if (transactions.length === 0) {
+        showToast('No data to export.', 'error');
+        return;
+    }
+    const w = window.open('', '', 'height=800,width=800');
+    w.document.write(`<html>
+        <head>
+            <title>Finance Report</title>
+            <style>
+                body { font-family: sans-serif; padding: 20px; font-size: 15px; }
+                h1 { color: #2563eb; border-bottom: 2px solid #2563eb; padding-bottom: 5px; }
+                table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+                th, td { border: 1px solid #ccc; padding: 8px; text-align: left; font-size: 13px; }
+                th { background-color: #f0f0f0; }
+                .summary p { font-size: 15px; margin: 5px 0; }
+                .green { color: #16a34a; }
+                .red { color: #dc2626; }
+            </style>
+        </head>
+        <body>
+            <h1>Personal Finance Report (All Transactions)</h1>
+            <div class="summary">
+                <p><strong>Total Income:</strong> <span class="green">${document.getElementById('total-income').textContent}</span></p>
+                <p><strong>Total Expense:</strong> <span class="red">${document.getElementById('total-expense').textContent}</span></p>
+                <p><strong>Net Balance:</strong> <span class="${parseFloat(document.getElementById('net-balance').textContent.replace(/[^0-9.\-]/g, '')) >= 0 ? 'green' : 'red'}">${document.getElementById('net-balance').textContent}</span></p>
+            </div>
+            <h2>Transaction Details</h2>
+            <table>
+                <thead>
+                    <tr><th>Date</th><th>Type</th><th>Category</th><th>Description</th><th>Amount (₹)</th></tr>
+                </thead>
+                <tbody>`);
+    
+    transactions.forEach(t=>{
+        const colorClass = t.type === 'Income' ? 'green' : 'red';
+        w.document.write(`<tr>
+            <td>${t.date}</td>
+            <td class="${colorClass}">${t.type}</td>
+            <td>${t.category}</td>
+            <td>${t.description || '-'}</td>
+            <td class="${colorClass}">${formatter.format(t.amount)}</td>
+        </tr>`);
+    });
+
+    w.document.write(`</tbody></table></body></html>`);
+    w.document.close();
+    w.print();
+    showToast('PDF print window opened!');
+}
+</script>
+
+</body>
+</html>
